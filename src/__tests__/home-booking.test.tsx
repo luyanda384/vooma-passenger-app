@@ -116,6 +116,17 @@ test("destination selection updates the map without offering or creating a demo 
   expect(mockUpdate).not.toHaveBeenCalled();
 });
 
+test("booking waits for the street address while keeping the GPS pickup on the map", async () => {
+  mockLivePickup = { ...currentPickup, address: "" };
+  render(<HomeScreen />);
+  await chooseDestination();
+  expect(mapProps().pickup).toEqual(mockLivePickup);
+  const button = screen.getByRole("button", { name: "Request Vooma Comfort" });
+  expect(button).toBeDisabled();
+  fireEvent.press(button);
+  expect(mockRequest).not.toHaveBeenCalled();
+});
+
 test("a manually chosen pickup stays fixed despite GPS movement", async () => {
   const app = render(<HomeScreen />);
   fireEvent.press(

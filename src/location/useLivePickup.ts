@@ -42,10 +42,40 @@ const messages: Record<LocationStatus, string> = {
 
 export function useLivePickup({ enabled = true } = {}) {
   const location = useLocation({ autoStart: enabled });
+<<<<<<< Updated upstream
+=======
+  const point = pickupFromLocation(location);
+  const address = usePickupAddress(
+    point ? [point.longitude, point.latitude] : null,
+  );
+  function addressed(pickup: Place | null) {
+    // Never attach an address from an earlier GPS area to a newer pickup.
+    const nearby =
+      point &&
+      pickup &&
+      Math.hypot(
+        (point.longitude - pickup.longitude) *
+          Math.cos((point.latitude * Math.PI) / 180),
+        point.latitude - pickup.latitude,
+      ) *
+        111320 <
+        30;
+    return pickup ? { ...pickup, address: nearby ? address || "" : "" } : null;
+  }
+>>>>>>> Stashed changes
   return {
     pickup: pickupFromLocation(location),
     status: location.status,
+<<<<<<< Updated upstream
     message: messages[location.status],
+=======
+    message:
+      point && !address
+        ? Platform.OS === "web" || address === ""
+          ? "Choose your pickup street address using Change pickup."
+          : "Finding your pickup street address…"
+        : messages[location.status],
+>>>>>>> Stashed changes
     retry: location.start,
     getPickup: () => pickupFromLocation(location.getSnapshot()),
   };

@@ -208,6 +208,70 @@ export function HomeScreen({
           </Pressable>
         </View>
 
+<<<<<<< Updated upstream
+=======
+        {trip.ride && (
+          <View style={{ paddingBottom: active ? navigationInset + 24 : 0 }}>
+            <LiveRideCard
+              ride={trip.ride}
+              busy={trip.busy}
+              onCancel={trip.cancel}
+            />
+          </View>
+        )}
+        {!!trip.error && (
+          <View style={{ gap: 8 }}>
+            <Notice error>{trip.error}</Notice>
+            <Button
+              label="Refresh ride status"
+              secondary
+              onPress={trip.refresh}
+            />
+          </View>
+        )}
+        {showNearby && (
+          <View style={{ paddingBottom: navigationInset + 24 }}>
+            <NearbyCars
+              {...nearby}
+              selected={selectedCategory}
+              onSelect={(value) => setCategory(value ?? selectedCategory)}
+            />
+            <View style={{ paddingTop: 12, gap: 8 }}>
+              <Button
+                label={`Request ${selectedCategory === "go" ? "Vooma Go" : selectedCategory === "xl" ? "Vooma XL" : "Vooma Comfort"}`}
+                busy={trip.busy}
+                disabled={
+                  !trip.ready ||
+                  !!trip.error ||
+                  selectedAvailability < 1 ||
+                  !pickup?.address.trim()
+                }
+                onPress={() => {
+                  const confirmedPickup = manualPickup ?? location.getPickup();
+                  if (confirmedPickup?.address.trim() && destination)
+                    trip.request(
+                      confirmedPickup,
+                      destination,
+                      selectedCategory,
+                    );
+                }}
+              />
+              {!trip.ready && (
+                <Text style={ui.small}>Checking your current ride…</Text>
+              )}
+              {pickup && !pickup.address.trim() && (
+                <Text accessibilityLiveRegion="polite" style={ui.small}>
+                  {location.message}
+                </Text>
+              )}
+              <Text style={ui.small}>
+                Your request is confirmed when a driver accepts. Payments are
+                not collected in this app yet.
+              </Text>
+            </View>
+          </View>
+        )}
+>>>>>>> Stashed changes
         {error !== "" && <Notice error>{error}</Notice>}
       </ScrollView>
 

@@ -1,5 +1,4 @@
 import { dashboardColors as c, dashboardStyles as d } from "../ui/theme";
-import { ScreenHeader } from "../ui/ScreenHeader";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { usePassenger } from "../state/PassengerProvider";
@@ -16,7 +15,6 @@ import {
 type Panel =
   | "profile"
   | "payments"
-  | "promotions"
   | "notifications"
   | "privacy"
   | "help"
@@ -34,7 +32,6 @@ const accountRows: ProfileRow[] = [
   { id: "profile", icon: "person-outline", title: "Personal details" },
   { id: "saved", icon: "bookmark-outline", title: "Saved places" },
   { id: "payments", icon: "card-outline", title: "Payment methods" },
-  { id: "promotions", icon: "ticket-outline", title: "Promotions" },
 ];
 
 const supportRows: ProfileRow[] = [
@@ -145,14 +142,16 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader
-        title="Profile"
-        subtitle="Your account, preferences and support."
-      />
+      <View style={styles.heading}>
+        <Text accessibilityRole="header" style={styles.title}>Profile</Text>
+        <Text style={styles.subtitle}>Your account, preferences and support.</Text>
+      </View>
 
       <View style={styles.profileCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials(displayName)}</Text>
+        <View style={styles.avatarColumn}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials(displayName)}</Text>
+          </View>
         </View>
         <View style={styles.profileDetails}>
           <Text numberOfLines={2} style={styles.profileName}>
@@ -235,8 +234,8 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
       </Pressable>
 
       {signOutError !== "" && <Notice error>{signOutError}</Notice>}
-      <Text style={styles.version}>
-        Vooma Passenger · Version 0.1.0{"\n"}Made for the way you move.
+      <Text style={styles.tagline}>
+        Made for the way you move.
       </Text>
 
       <Sheet
@@ -298,17 +297,6 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
           No payment is collected. Card payments, wallet balances, refunds and
           receipts require the payment service and are not available yet.
         </Notice>
-      </Sheet>
-
-      <Sheet
-        visible={panel === "promotions"}
-        title="Promotions"
-        onClose={() => setPanel(null)}
-      >
-        <Text style={ui.body}>
-          Promotions are not available yet. No promo codes or discounts have
-          been applied to your rides.
-        </Text>
       </Sheet>
 
       <Sheet
@@ -429,47 +417,59 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
 
 const styles = StyleSheet.create({
   screen: {
-    gap: 22,
+    gap: 14,
   },
+  heading: { paddingHorizontal: 4, paddingTop: 12, paddingBottom: 6, gap: 3 },
+  title: { color: c.ink, fontSize: 32, lineHeight: 40, fontWeight: "800", letterSpacing: -0.8 },
+  subtitle: { color: "#597394", fontSize: 14, lineHeight: 21 },
   profileCard: {
-    ...d.menuCard,
     flexDirection: "row",
     alignItems: "center",
-    gap: 15,
-    backgroundColor: c.profile,
-    padding: 22,
-    borderRadius: 18,
+    gap: 18,
+    backgroundColor: "#CCE3FF",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderRadius: 17,
+    minHeight: 140,
+  },
+  avatarColumn: {
+    alignSelf: "stretch",
+    justifyContent: "center",
+    paddingRight: 16,
+    borderRightWidth: 1,
+    borderRightColor: "#B5D2F2",
   },
   avatar: {
     flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: c.white,
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    backgroundColor: "#F7FBFF",
+    width: 70,
+    height: 70,
+    borderRadius: 35,
   },
   avatarText: {
-    fontSize: 25,
-    fontWeight: "600",
+    fontSize: 27,
+    fontWeight: "700",
     color: c.ink,
   },
-  profileDetails: { flex: 1, minWidth: 0, gap: 9 },
+  profileDetails: { flex: 1, minWidth: 0, gap: 6 },
   profileName: {
     color: c.ink,
-    fontSize: 21,
-    lineHeight: 26,
+    fontSize: 20,
+    lineHeight: 25,
     fontWeight: "700",
     letterSpacing: -0.6,
   },
-  contactRow: { flexDirection: "row", alignItems: "center", gap: 9 },
-  contactText: { flex: 1, color: c.muted, fontSize: 14 },
+  contactRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  contactText: { flex: 1, color: "#506A89", fontSize: 13 },
   editButton: {
     alignSelf: "flex-start",
-    minWidth: 132,
+    width: "100%",
+    maxWidth: 180,
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     backgroundColor: c.action,
     borderRadius: 24,
     minHeight: 44,
@@ -481,11 +481,14 @@ const styles = StyleSheet.create({
   },
   statsCard: {
     ...d.menuCard,
-    minHeight: 106,
+    backgroundColor: "#F6FAFF",
+    borderColor: "#D5E5FA",
+    shadowOpacity: 0.04,
+    minHeight: 86,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 15,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
   stat: {
     flex: 1,
@@ -495,16 +498,16 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   statIcon: {
-    width: 55,
-    height: 58,
+    width: 46,
+    height: 50,
     flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#E5F2FF",
-    borderRadius: 14,
+    borderRadius: 12,
   },
   statCopy: { flex: 1, minWidth: 0, gap: 2 },
-  statLabel: { color: c.muted, fontSize: 13 },
+  statLabel: { color: "#597394", fontSize: 12, lineHeight: 17 },
   statValue: {
     color: c.ink,
     fontWeight: "800",
@@ -513,39 +516,44 @@ const styles = StyleSheet.create({
   ratingStar: { color: c.ink, fontSize: 17 },
   statDivider: {
     width: 1,
-    height: 60,
-    marginHorizontal: 12,
-    backgroundColor: c.line,
+    height: 50,
+    marginHorizontal: 16,
+    backgroundColor: "#CDDEF6",
   },
   menuCard: {
     ...d.menuCard,
+    backgroundColor: "#F6FAFF",
+    borderColor: "#D5E5FA",
+    shadowOpacity: 0.04,
     paddingHorizontal: 16,
-    paddingVertical: 5,
+    paddingVertical: 2,
   },
   menuRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 15,
-    minHeight: 52,
-    paddingVertical: 12,
+    minHeight: 44,
+    paddingVertical: 9,
   },
   menuLabel: {
     flex: 1,
     color: c.ink,
-    fontSize: 14,
+    fontSize: 15,
     lineHeight: 21,
     fontWeight: "500",
   },
   menuDivider: {
     height: 1,
-    backgroundColor: "#DCE6F2",
+    backgroundColor: "#D5E2F5",
   },
-  logoutRow: { flexDirection: "row", alignItems: "center", gap: 15 },
+  logoutRow: { flexDirection: "row", alignItems: "center", gap: 15, minHeight: 46, paddingVertical: 9 },
   pressed: { opacity: 0.72 },
-  version: {
-    color: c.muted,
+  tagline: {
+    color: "#597394",
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 19,
+    paddingTop: 0,
+    paddingBottom: 12,
     textAlign: "center",
   },
 });
