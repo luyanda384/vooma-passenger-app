@@ -1,6 +1,9 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { validPlace, type Place, type SavedPlace } from "../domain/passenger";
+import { ApiError, passengerApi } from "../api/passenger";
+import { sessionStorage } from "../api/sessionStorage";
+import { appleAddressSearch } from "./appleAddressSearch";
 
 export type Suggestion = {
   id: string;
@@ -31,6 +34,26 @@ function native(): PlacesModule {
   return module;
 }
 
+function usesApi() {
+  return (
+    Platform.OS === "web" ||
+    (Platform.OS === "android" &&
+      !requireOptionalNativeModule<PlacesModule>("VoomaPlaces"))
+  );
+}
+async function api<T>(path: string, input: object): Promise<T> {
+  const token = await sessionStorage.read();
+  if (!token) throw new Error("Sign in to search for places.");
+  try {
+    return (await passengerApi.discovery(path, input, token)) as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new Error(
+      "Address search is temporarily unavailable. Please try again later.",
+    );
+  }
+}
+
 async function timed<T>(request: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -54,18 +77,39 @@ async function timed<T>(request: Promise<T>): Promise<T> {
 }
 
 export const placeSearch = {
+  requiresSubmit() {
+    return (
+      Platform.OS === "ios" &&
+      !requireOptionalNativeModule<PlacesModule>("VoomaPlaces")
+    );
+  },
   async suggest(
     query: string,
     session: string,
     bias?: SearchBias,
   ): Promise<Suggestion[]> {
     const matches = await timed(
-      native().search(
-        query.trim(),
-        bias?.latitude ?? null,
-        bias?.longitude ?? null,
-        session,
-      ),
+      placeSearch.requiresSubmit()
+        ? appleAddressSearch.suggest(query, session)
+        : usesApi()
+          ? api<Suggestion[]>("/v1/passenger/places/search", {
+              query: query.trim(),
+              session,
+              ...(bias
+                ? {
+                    bias: {
+                      latitude: bias.latitude,
+                      longitude: bias.longitude,
+                    },
+                  }
+                : {}),
+            })
+          : native().search(
+              query.trim(),
+              bias?.latitude ?? null,
+              bias?.longitude ?? null,
+              session,
+            ),
     );
     return matches.filter(
       (match) =>
@@ -75,7 +119,13 @@ export const placeSearch = {
     );
   },
   async resolve(id: string, session: string): Promise<Place> {
-    const place = await timed(native().resolve(id, session));
+    const place = await timed(
+      placeSearch.requiresSubmit()
+        ? appleAddressSearch.resolve(id, session)
+        : usesApi()
+          ? api<Place>("/v1/passenger/places/resolve", { id, session })
+          : native().resolve(id, session),
+    );
     if (
       !validPlace(place) ||
       place.provider !== (Platform.OS === "ios" ? "apple" : "google") ||
@@ -97,13 +147,14 @@ export const placeSearch = {
         );
       return bookmark.place;
     }
-    if (Platform.OS !== "android")
+    if (Platform.OS === "ios")
       throw new Error(
         "Search for this place again using Apple Maps on this device.",
       );
     return placeSearch.resolve(bookmark.providerId, session);
   },
   end(session: string) {
+    appleAddressSearch.end(session);
     void requireOptionalNativeModule<PlacesModule>("VoomaPlaces")
       ?.endSession(session)
       .catch(() => {});

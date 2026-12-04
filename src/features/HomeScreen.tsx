@@ -10,13 +10,18 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import type { Place } from "../domain/passenger";
+import type { Place, ServiceId } from "../domain/passenger";
+import { useNearbyCars } from "../location/useNearbyCars";
+import { NearbyCars } from "./NearbyCars";
 import { Button, Icon, Notice, Sheet, ui } from "../ui/components";
 import { dashboardColors as c } from "../ui/theme";
 import { MapCanvas } from "./map/MapCanvas";
 import { PlacePicker } from "./PlacePicker";
 import { useLivePickup } from "../location/useLivePickup";
 import { ScreenHeader } from "../ui/ScreenHeader";
+import { useRide } from "../location/useRide";
+import { rideActive } from "../api/rides";
+import { LiveRideCard } from "./LiveRideCard";
 
 export function HomeScreen({
   navigationInset = 0,
@@ -30,15 +35,59 @@ export function HomeScreen({
   const [manualPickup, setManualPickup] = useState<Place | null>(null);
   const location = useLivePickup({ enabled: manualPickup === null });
   const pickup = manualPickup ?? location.pickup;
+  const trip = useRide();
+  const active = rideActive(trip.ride);
+  const [destination, setDestination] = useState<Place | null>(null);
+  const showNearby = pickup !== null && destination !== null && !active;
+  const nearby = useNearbyCars(active ? null : pickup);
+  const [category, setCategory] = useState<ServiceId | null>(null);
+  const selectedCategory =
+    category ??
+    nearby.data?.categories.find((item) => item.available > 0)?.id ??
+    "go";
+  const selectedAvailability =
+    nearby.data?.categories.find((item) => item.id === selectedCategory)
+      ?.available ?? 0;
+  const mapPickup =
+    active && trip.ride ? { ...trip.ride.pickup, id: "ride-pickup" } : pickup;
+  const mapDestination =
+    active && trip.ride
+      ? { ...trip.ride.destination, id: "ride-destination" }
+      : destination;
+  const assignedLocation = trip.ride?.driver?.location;
+  const assignedCars =
+    active &&
+    trip.ride &&
+    assignedLocation &&
+    Date.now() - assignedLocation.capturedAt <= 30000
+      ? [
+          {
+            id: "assigned-driver",
+            category: trip.ride.category,
+            bodyType: null,
+            location: {
+              latitude: assignedLocation.latitude,
+              longitude: assignedLocation.longitude,
+            },
+            capturedAt: assignedLocation.capturedAt,
+            distanceMeters: trip.ride.tracking?.distanceMeters ?? 0,
+            pickupSeconds: trip.ride.tracking?.durationSeconds ?? null,
+            pickupDistanceMeters: trip.ride.tracking?.distanceMeters ?? null,
+          },
+        ]
+      : [];
   const [viewportHeight, setViewportHeight] = useState(height - 140);
   const [headerHeight, setHeaderHeight] = useState(230);
   const [searchHeight, setSearchHeight] = useState(60);
-  const [destination, setDestination] = useState<Place | null>(null);
   const [picker, setPicker] = useState<"pickup" | "destination" | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [error, setError] = useState("");
   const [recenter, setRecenter] = useState(0);
-  const mapHeight = Math.max(240, viewportHeight - headerHeight - 20);
+  const mapHeight =
+    showNearby || active
+      ? Math.max(280, Math.min(420, viewportHeight - headerHeight - 230))
+      : Math.max(280, viewportHeight - headerHeight - 20);
+  const searchBottom = showNearby || active ? 16 : navigationInset + 36;
   const locating = location.status === "checking" || location.status === "idle";
 
   function refreshLocation() {
@@ -84,6 +133,7 @@ export function HomeScreen({
               accessibilityRole="button"
               accessibilityLabel={`Change pickup: ${pickup?.name ?? "Current location"}`}
               onPress={() => setPicker("pickup")}
+              disabled={active}
               style={styles.cityButton}
             >
               <Icon name="location" size={25} color={c.ink} />
@@ -101,7 +151,7 @@ export function HomeScreen({
                   {manualPickup
                     ? manualPickup.address
                     : pickup
-                      ? "Live pickup · updates as you move"
+                      ? pickup.address || location.message
                       : "Pickup uses your live location"}
                 </Text>
               </View>
@@ -121,12 +171,24 @@ export function HomeScreen({
         <View style={styles.mapSection}>
           <View style={styles.mapFrame}>
             <MapCanvas
-              pickup={pickup}
-              destination={destination}
+              tracking={active ? trip.ride?.tracking : null}
+              trackingTarget={
+                trip.ride?.status === "in_progress" ? "destination" : "pickup"
+              }
+              radiusMeters={nearby.data?.radiusMeters}
+              cars={
+                active
+                  ? assignedCars
+                  : (nearby.data?.cars.filter(
+                      (car) => !showNearby || car.category === selectedCategory,
+                    ) ?? [])
+              }
+              pickup={mapPickup}
+              destination={mapDestination}
               recenter={recenter}
               height={mapHeight}
-              overlayBottom={navigationInset + searchHeight + 48}
-              navigationInset={navigationInset}
+              overlayBottom={searchBottom + searchHeight + 16}
+              navigationInset={showNearby || active ? 0 : navigationInset}
             />
             {!pickup && (
               <View style={styles.locationNotice}>
@@ -176,7 +238,7 @@ export function HomeScreen({
               style={[
                 styles.mapButton,
                 styles.recenterControl,
-                { bottom: navigationInset + searchHeight + 52 },
+                { bottom: searchBottom + searchHeight + 16 },
               ]}
             >
               <Icon name="locate-outline" size={25} color={c.ink} />
@@ -190,7 +252,8 @@ export function HomeScreen({
                 : "Where to?"
             }
             onPress={() => setPicker("destination")}
-            style={[styles.search, { bottom: navigationInset + 36 }]}
+            disabled={active}
+            style={[styles.search, { bottom: searchBottom }]}
             onLayout={(event) =>
               setSearchHeight(event.nativeEvent.layout.height)
             }
@@ -200,7 +263,7 @@ export function HomeScreen({
               numberOfLines={1}
               style={[styles.searchText, !destination && { color: c.muted }]}
             >
-              {destination?.name ?? "Where to?"}
+              {mapDestination?.name ?? "Where to?"}
             </Text>
             {destination && (
               <Icon name="chevron-forward" size={18} color={c.muted} />
@@ -208,8 +271,6 @@ export function HomeScreen({
           </Pressable>
         </View>
 
-<<<<<<< Updated upstream
-=======
         {trip.ride && (
           <View style={{ paddingBottom: active ? navigationInset + 24 : 0 }}>
             <LiveRideCard
@@ -271,7 +332,6 @@ export function HomeScreen({
             </View>
           </View>
         )}
->>>>>>> Stashed changes
         {error !== "" && <Notice error>{error}</Notice>}
       </ScrollView>
 
@@ -282,6 +342,7 @@ export function HomeScreen({
           onUseLiveLocation={
             picker === "pickup"
               ? () => {
+                  setCategory(null);
                   setManualPickup(null);
                   if (manualPickup === null && !location.pickup)
                     void location.retry();
@@ -292,6 +353,7 @@ export function HomeScreen({
           }
           onClose={() => setPicker(null)}
           onSelect={(place) => {
+            setCategory(null);
             if (picker === "pickup") setManualPickup(place);
             else setDestination(place);
             setError("");

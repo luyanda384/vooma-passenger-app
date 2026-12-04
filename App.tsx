@@ -14,7 +14,7 @@ import { dashboardColors } from "./src/ui/theme";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Logo } from "./src/brand/Logo";
 import { HomeScreen } from "./src/features/HomeScreen";
-import { ActivityScreen } from "./src/features/ActivityScreen";
+import { LiveActivityScreen } from "./src/features/LiveActivityScreen";
 import { SavedScreen } from "./src/features/SavedScreen";
 import { ProfileScreen } from "./src/features/ProfileScreen";
 import { RideDetail } from "./src/features/RideDetail";
@@ -34,6 +34,9 @@ import {
   ui,
   type IconName,
 } from "./src/ui/components";
+
+// Every startup path must dismiss the native splash, including session recovery.
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 type Tab = "home" | "rides" | "saved" | "profile";
 const tabs: { id: Tab; label: string; icon: IconName; activeIcon: IconName }[] =
@@ -194,7 +197,7 @@ function PassengerApp() {
             </View>
           )}
           {tab === "rides" && (
-            <ActivityScreen onRide={setRideId} onBook={() => setTab("home")} />
+            <LiveActivityScreen onBook={() => setTab("home")} />
           )}
           {tab === "saved" && <SavedScreen />}
           {tab === "profile" && <ProfileScreen onSaved={() => setTab("saved")} />}
