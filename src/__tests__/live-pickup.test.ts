@@ -1,7 +1,12 @@
 import { classifyFix, type LocationFix } from "../location/controller";
 import { pickupFromLocation } from "../location/useLivePickup";
+import { useLivePickup } from "../location/useLivePickup";
+import { useLocation } from "../location/useLocation";
+import { act, renderHook } from "@testing-library/react-native";
+import { reverseGeocodeAsync } from "expo-location";
 
 jest.mock("../location/useLocation", () => ({ useLocation: jest.fn() }));
+jest.mock("expo-location", () => ({ reverseGeocodeAsync: jest.fn() }));
 const fix = (): LocationFix => ({
   timestamp: Date.now(),
   accuracy: 10,
@@ -14,6 +19,7 @@ test("only a recent, accurate coordinate becomes a live pickup", () => {
     id: "current-location",
     latitude: -26.1,
     longitude: 28.05,
+    address: "",
   });
   expect(
     pickupFromLocation({
@@ -36,3 +42,46 @@ test.each([NaN, Infinity, 91, -91])(
     ).toBeNull();
   },
 );
+
+test("live pickup submits the resolved address and rejects an address from an older GPS area", async () => {
+  const state = { status: "ready" as const, fix: fix() };
+  let snapshot = state;
+  jest.mocked(useLocation).mockReturnValue({
+    ...state,
+    start: jest.fn(),
+    stop: jest.fn(),
+    getSnapshot: () => snapshot,
+  });
+  jest
+    .mocked(reverseGeocodeAsync)
+    .mockResolvedValue([
+      { formattedAddress: "12 Main Road, Sandton" } as Awaited<
+        ReturnType<typeof reverseGeocodeAsync>
+      >[number],
+    ]);
+  const { result } = renderHook(() => useLivePickup());
+  expect(result.current.pickup?.address).toBe("");
+  await act(async () => {});
+  expect(result.current.getPickup()).toMatchObject({
+    address: "12 Main Road, Sandton",
+    latitude: -26.1,
+    longitude: 28.05,
+  });
+  snapshot = { ...state, fix: { ...fix(), longitude: 28.07 } };
+  expect(result.current.getPickup()?.address).toBe("");
+});
+
+test("failed address lookup offers manual pickup selection without using coordinates as an address", async () => {
+  const state = { status: "ready" as const, fix: fix() };
+  jest.mocked(useLocation).mockReturnValue({
+    ...state,
+    start: jest.fn(),
+    stop: jest.fn(),
+    getSnapshot: () => state,
+  });
+  jest.mocked(reverseGeocodeAsync).mockRejectedValue(new Error("offline"));
+  const { result } = renderHook(() => useLivePickup());
+  await act(async () => {});
+  expect(result.current.getPickup()?.address).toBe("");
+  expect(result.current.message).toContain("Change pickup");
+});

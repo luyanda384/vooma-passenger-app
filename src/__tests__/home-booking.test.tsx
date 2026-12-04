@@ -176,7 +176,8 @@ async function chooseDestination() {
 }
 
 test("a passenger can request the selected real category without creating a local demo ride", async () => {
-  render(<HomeScreen />);
+  render(<HomeScreen passengerName="Lebo Dube" />);
+  expect(screen.getByRole("header", { name: "Hi, Lebo!" })).toBeTruthy();
   await chooseDestination();
   expect(mapProps()).toMatchObject({
     pickup: currentPickup,
@@ -223,6 +224,17 @@ test("an accepted ride restores driver details and exposes cancellation", () => 
   fireEvent.press(screen.getByRole("button", { name: "Cancel ride" }));
   expect(mockCancel).toHaveBeenCalled();
   expect(mapProps().cars?.[0].id).toBe("assigned-driver");
+});
+
+test("booking waits for the street address while keeping the GPS pickup on the map", async () => {
+  mockLivePickup = { ...currentPickup, address: "" };
+  render(<HomeScreen />);
+  await chooseDestination();
+  expect(mapProps().pickup).toEqual(mockLivePickup);
+  const button = screen.getByRole("button", { name: "Request Vooma Comfort" });
+  expect(button).toBeDisabled();
+  fireEvent.press(button);
+  expect(mockRequest).not.toHaveBeenCalled();
 });
 
 test("a manually chosen pickup stays fixed despite GPS movement", async () => {

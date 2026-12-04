@@ -24,6 +24,7 @@ import { CompleteProfileScreen } from "./src/features/CompleteProfileScreen";
 import { PassengerProvider, usePassenger } from "./src/state/PassengerProvider";
 import { STORAGE_KEY } from "./src/state/PassengerProvider";
 import { AuthProvider, useAuth } from "./src/state/AuthProvider";
+import { LanguageProvider } from "./src/i18n/LanguageProvider";
 import {
   Button,
   c,
@@ -112,10 +113,11 @@ function PassengerApp() {
         onRetry={retry}
       />
     );
+  const profileNavigation = tab === "profile" && !wide;
   const navigation = (
     <View
       accessibilityRole="tablist"
-      style={[styles.tabs, wide && styles.desktopTabs]}
+      style={[styles.tabs, wide && styles.desktopTabs, profileNavigation && styles.profileTabs]}
     >
       {tabs.map((item) => (
         <Pressable
@@ -128,12 +130,14 @@ function PassengerApp() {
             styles.tab,
             wide && styles.desktopTab,
             tab === item.id && styles.selectedTab,
+            profileNavigation && styles.profileTab,
+            profileNavigation && tab === item.id && styles.profileSelectedTab,
           ]}
         >
           <Icon
             name={tab === item.id ? item.activeIcon : item.icon}
             color={tab === item.id ? c.navy : c.muted}
-            size={21}
+            size={profileNavigation ? 23 : 21}
           />
           <Text
             style={[
@@ -143,13 +147,13 @@ function PassengerApp() {
           >
             {item.label}
           </Text>
-          {tab === item.id && !wide && <View style={styles.tabDot} />}
+          {tab === item.id && !wide && !profileNavigation && <View style={styles.tabDot} />}
         </Pressable>
       ))}
     </View>
   );
   return (
-    <SafeAreaView style={styles.root}>
+    <SafeAreaView style={[styles.root, tab === "profile" && styles.profileBackground]}>
       <StatusBar style="dark" />
       {((tab !== "home" &&
         tab !== "rides" &&
@@ -175,7 +179,10 @@ function PassengerApp() {
               <Button label="Retry saving" secondary onPress={retry} />
             </View>
           )}
-          <HomeScreen navigationInset={wide ? 0 : navigationHeight} />
+          <HomeScreen
+            navigationInset={wide ? 0 : navigationHeight}
+            passengerName={session.passenger.name}
+          />
         </View>
       ) : (
         <ScrollView
@@ -200,7 +207,7 @@ function PassengerApp() {
         <View
           pointerEvents="box-none"
           onLayout={(event) => setNavigationHeight(event.nativeEvent.layout.height)}
-          style={[styles.bottomNav, tab === "home" && [styles.homeNavOverlay, { bottom: insets.bottom }]]}
+          style={[styles.bottomNav, profileNavigation && styles.profileBottomNav, tab === "home" && [styles.homeNavOverlay, { bottom: insets.bottom }]]}
         >{navigation}</View>
       )}
       {rideId && <RideDetail id={rideId} onClose={() => setRideId(null)} />}
@@ -217,7 +224,11 @@ export default function App() {
           void SplashScreen.hideAsync().catch(() => {});
         }}
       >
-        <AuthProvider><AccountApp /></AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <AccountApp />
+          </AuthProvider>
+        </LanguageProvider>
       </View>
     </SafeAreaProvider>
   );
@@ -292,6 +303,11 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   desktopTabs: { borderWidth: 0, gap: 9, padding: 0 },
+  profileBackground: { backgroundColor: "#EFF6FF" },
+  profileBottomNav: { backgroundColor: "transparent", paddingTop: 6, paddingBottom: 12 },
+  profileTabs: { backgroundColor: "transparent", borderWidth: 0, padding: 0, gap: 8 },
+  profileTab: { minHeight: 58, borderRadius: 22 },
+  profileSelectedTab: { backgroundColor: "#D1EBFC" },
   tab: {
     flex: 1,
     minHeight: 57,

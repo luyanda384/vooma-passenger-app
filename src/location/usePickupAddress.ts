@@ -1,23 +1,23 @@
 import {
   reverseGeocodeAsync,
   type LocationGeocodedAddress,
-} from 'expo-location';
-import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+} from "expo-location";
+import { useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 type Coordinate = [longitude: number, latitude: number];
 
 export function formatAddress(address: LocationGeocodedAddress): string {
   if (address.formattedAddress?.trim()) return address.formattedAddress.trim();
   const street = [address.streetNumber, address.street]
     .filter(Boolean)
-    .join(' ');
+    .join(" ");
   return [
     ...new Set(
       [street || address.name, address.district, address.city, address.region]
         .map((part) => part?.trim())
         .filter(Boolean),
     ),
-  ].join(', ');
+  ].join(", ");
 }
 
 function nearby(a: Coordinate, b: Coordinate) {
@@ -34,7 +34,7 @@ export function usePickupAddress(position: Coordinate | null) {
     position: Coordinate;
     address: string;
   } | null>(null);
-  const enabled = position !== null && Platform.OS !== 'web';
+  const enabled = position !== null && Platform.OS !== "web";
   useEffect(() => {
     latest.current = position;
   }, [position]);
@@ -53,12 +53,12 @@ export function usePickupAddress(position: Coordinate | null) {
             latitude: current[1],
           });
           if (cancelled) return;
-          const address = addresses[0] ? formatAddress(addresses[0]) : '';
+          const address = addresses[0] ? formatAddress(addresses[0]) : "";
           setResult({ position: current, address });
           if (address) resolved = current;
         } catch {
           if (cancelled) return;
-          setResult({ position: current, address: '' });
+          setResult({ position: current, address: "" });
         }
       }
       // Serialize lookups and limit geocoder use while driving.

@@ -1,8 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as SplashScreen from "expo-splash-screen";
 import App from "../../App";
 import { useAuth } from "../state/AuthProvider";
 
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
 jest.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: jest.fn(async () => {}),
   hideAsync: jest.fn(async () => {}),
@@ -48,7 +51,7 @@ test.each<[string, Partial<Auth>]>([
   ["session restoration failed", { startupError: "Could not connect to Vooma." }],
   ["completing a social profile", { pending: { token: "test", name: "Passenger", email: "p@example.test" } }],
   ["signed out", {}],
-])("dismisses the native splash after layout when %s", (_name, state) => {
+])("dismisses the native splash after layout when %s", async (_name, state) => {
   jest.mocked(useAuth).mockReturnValue({
     ready: true, session: null, startupError: "", pending: null,
     retry: jest.fn(), accept: jest.fn(), signOut: jest.fn(),
@@ -57,6 +60,7 @@ test.each<[string, Partial<Auth>]>([
   });
 
   render(<App />);
+  await act(async () => {});
   expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
   fireEvent(screen.getByTestId("app-root"), "layout", {
     nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } },
