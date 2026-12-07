@@ -87,13 +87,29 @@ test("a failed request retains its retry ID and displays the actionable failure"
     .mockRejectedValueOnce(new Error("No drivers nearby"));
   const hook = renderHook(() => useRide());
   await waitFor(() => expect(hook.result.current.ready).toBe(true));
-  act(() => hook.result.current.request(places[0], places[1], "go"));
+  act(() =>
+    hook.result.current.request(
+      places[0],
+      places[1],
+      "go",
+      "quote-token",
+      "cash",
+    ),
+  );
   await waitFor(() =>
     expect(hook.result.current.error).toBe("No drivers nearby"),
   );
   act(() => hook.result.current.refresh());
   await waitFor(() => expect(hook.result.current.error).toBe(""));
-  act(() => hook.result.current.request(places[0], places[1], "go"));
+  act(() =>
+    hook.result.current.request(
+      places[0],
+      places[1],
+      "go",
+      "quote-token",
+      "cash",
+    ),
+  );
   await waitFor(() =>
     expect(hook.result.current.ride?.status).toBe("requested"),
   );
@@ -106,18 +122,22 @@ test("passenger cancellation uses the current real ride and restores the server 
   jest.mocked(ridesApi.current).mockResolvedValue(ride);
   const hook = renderHook(() => useRide());
   await waitFor(() => expect(hook.result.current.ride?.id).toBe(ride.id));
-  act(() => hook.result.current.cancel());
+  act(() => hook.result.current.cancel("Changed plans"));
   await waitFor(() =>
     expect(hook.result.current.ride?.status).toBe("cancelled"),
   );
-  expect(ridesApi.cancel).toHaveBeenCalledWith("passenger-test", ride);
+  expect(ridesApi.cancel).toHaveBeenCalledWith(
+    "passenger-test",
+    ride,
+    "Changed plans",
+  );
 });
 test("a stale poll cannot overwrite the newer cancellation version", async () => {
   jest.useFakeTimers();
   jest.mocked(ridesApi.current).mockResolvedValue(ride);
   const hook = renderHook(() => useRide());
   await act(async () => {});
-  await act(async () => hook.result.current.cancel());
+  await act(async () => hook.result.current.cancel("Changed plans"));
   expect(hook.result.current.ride?.version).toBe(2);
   await act(async () => jest.advanceTimersByTime(3000));
   expect(hook.result.current.ride?.status).toBe("cancelled");

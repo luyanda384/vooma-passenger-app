@@ -57,6 +57,7 @@ export function LiveActivityScreen({ onBook }: { onBook: () => void }) {
         <LiveRideCard
           key={ride.id}
           ride={ride}
+          onRate={(rating) => trip.rate(ride, rating)}
           busy={trip.busy}
           onCancel={trip.cancel}
         />
