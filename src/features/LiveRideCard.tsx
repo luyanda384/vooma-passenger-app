@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { useState } from "react";
+import { Text, TextInput, View } from "react-native";
 import { Button, Notice, ui } from "../ui/components";
 import { services } from "../domain/passenger";
 import type { LiveRide } from "../api/rides";
@@ -7,19 +8,27 @@ export function LiveRideCard({
   ride,
   busy,
   onCancel,
+  onRate,
 }: {
   ride: LiveRide;
   busy: boolean;
-  onCancel: () => void;
+  onCancel: (reason: string) => void;
+  onRate?: (rating: number) => Promise<boolean>;
 }) {
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState("");
+  const [rating, setRating] = useState<number | null>(null);
+  const [rated, setRated] = useState(false);
   const tracking =
-    ["matched", "arriving", "in_progress"].includes(ride.status) &&
+    ["matched", "en_route", "arriving", "in_progress"].includes(ride.status) &&
     ride.driver?.location
       ? freshTracking(ride.tracking)
       : null;
   const labels = {
     requested: "Finding your driver",
-    matched: "Your driver is on the way",
+    matched: "Your driver accepted",
+    en_route: "Your driver is on the way",
+    no_show: "Trip ended: passenger did not arrive",
     arriving: "Your driver has arrived",
     in_progress: "You are on your way",
     completed: "Trip completed",
@@ -71,7 +80,7 @@ export function LiveRideCard({
         </View>
       )}
       {!tracking &&
-        ["matched", "in_progress"].includes(ride.status) &&
+        ["matched", "en_route", "in_progress"].includes(ride.status) &&
         ride.driver?.location && (
           <Notice>
             Live location available · ETA temporarily unavailable.
@@ -83,8 +92,8 @@ export function LiveRideCard({
       </Text>
       {ride.status === "requested" && (
         <Text style={ui.small}>
-          Nearby drivers have received your request. Please wait for a driver to
-          accept.
+          We are contacting the closest available driver, then trying the next
+          driver if needed.
         </Text>
       )}
       {ride.driver && (
@@ -95,14 +104,114 @@ export function LiveRideCard({
             {ride.driver.vehicle.model} · {ride.driver.vehicle.plate}
           </Text>
           {!ride.driver.location &&
-            ["matched", "arriving", "in_progress"].includes(ride.status) && (
+            ["matched", "en_route", "arriving", "in_progress"].includes(
+              ride.status,
+            ) && (
               <Notice>Waiting for your driver’s location to reconnect.</Notice>
             )}
         </>
       )}
-      {["requested", "matched", "arriving"].includes(ride.status) && (
-        <Button label="Cancel ride" secondary busy={busy} onPress={onCancel} />
+      {["requested", "matched", "en_route", "arriving"].includes(ride.status) &&
+        (cancelling ? (
+          <View style={{ gap: 8 }}>
+            <Text style={ui.body}>Why are you cancelling?</Text>
+            {[
+              "Driver too far away",
+              "Changed plans",
+              "Incorrect pickup location",
+              "Safety concern",
+            ].map((value) => (
+              <Button
+                key={value}
+                label={value}
+                secondary
+                disabled={busy}
+                onPress={() => setReason(value)}
+              />
+            ))}
+            <TextInput
+              accessibilityLabel="Cancellation reason"
+              placeholder="Reason for cancellation"
+              value={reason}
+              onChangeText={setReason}
+              maxLength={500}
+              editable={!busy}
+              style={[ui.card, { padding: 12 }]}
+            />
+            <Button
+              label="Confirm cancellation"
+              busy={busy}
+              disabled={!reason.trim()}
+              onPress={() => onCancel(reason.trim())}
+            />
+            <Button
+              label="Keep ride"
+              secondary
+              disabled={busy}
+              onPress={() => setCancelling(false)}
+            />
+          </View>
+        ) : (
+          <Button
+            label="Cancel ride"
+            secondary
+            disabled={busy}
+            onPress={() => setCancelling(true)}
+          />
+        ))}
+      {ride.fare && (
+        <View style={{ gap: 6 }}>
+          <Text style={ui.h3}>{ride.fare.amount.toLocaleString()} FCFA</Text>
+          <Text style={ui.body}>
+            {(ride.fare.distanceMeters / 1000).toFixed(1)} km · Cash
+          </Text>
+          <Text style={ui.small}>
+            {ride.payment?.status === "received"
+              ? "Cash received by driver"
+              : ["cancelled", "expired", "no_show"].includes(ride.status)
+                ? "No payment due"
+                : ride.status === "completed"
+                  ? "Pay your driver. Waiting for cash receipt confirmation."
+                  : "Pay your driver after the trip."}
+          </Text>
+        </View>
       )}
+      {ride.cancellation && (
+        <Text style={ui.small}>
+          Cancelled by {ride.cancellation.by}: {ride.cancellation.reason}
+        </Text>
+      )}
+      {ride.status === "completed" &&
+        onRate &&
+        (ride.ratings?.passenger || rated ? (
+          <Text style={ui.body}>Thank you for rating your driver.</Text>
+        ) : (
+          <View style={{ gap: 8 }}>
+            <Text style={ui.h3}>Rate your driver</Text>
+            <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+              {[1, 2, 3, 4, 5].map((value) => (
+                <Button
+                  key={value}
+                  label={`${value} ★`}
+                  secondary={rating !== value}
+                  disabled={busy}
+                  onPress={() => setRating(value)}
+                />
+              ))}
+            </View>
+            <Button
+              label="Submit rating"
+              disabled={!rating}
+              busy={busy}
+              onPress={() => {
+                if (rating)
+                  void onRate(rating).then((ok) => {
+                    if (ok) setRated(true);
+                  });
+              }}
+            />
+          </View>
+        ))}
       {ride.status === "expired" && (
         <Text style={ui.body}>
           Choose an available category below to try again.

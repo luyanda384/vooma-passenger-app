@@ -1,15 +1,40 @@
 import { passengerApi, ApiError } from "./passenger";
 import type { Place, ServiceId } from "../domain/passenger";
 import { decodeTracking, type RideTracking } from "./ride-tracking";
+export type RideFare = {
+  currency: "XAF";
+  amount: number;
+  distanceMeters: number;
+  durationSeconds: number;
+  ratePerKm: number;
+  discount: number;
+};
+export type RideQuote = {
+  quoteToken: string;
+  expiresAt: number;
+  fare: RideFare;
+  paymentMethods: "cash"[];
+};
 export type LiveRide = {
+  fare?: RideFare;
+  payment?: {
+    method: "cash";
+    status: "due" | "received" | "void";
+    receivedAt?: number;
+  };
+  cancellation?: { by: "passenger" | "driver"; reason: string; at: number };
+  ratings?: { passenger?: number; driver?: number };
+  noShowAt?: number;
   id: string;
   status:
     | "requested"
     | "matched"
+    | "en_route"
     | "arriving"
     | "in_progress"
     | "completed"
     | "cancelled"
+    | "no_show"
     | "expired";
   category: ServiceId;
   tracking?: RideTracking | null;
@@ -31,7 +56,23 @@ export type LiveRide = {
 };
 export const rideActive = (ride: LiveRide | null) =>
   !!ride &&
-  ["requested", "matched", "arriving", "in_progress"].includes(ride.status);
+  ["requested", "matched", "en_route", "arriving", "in_progress"].includes(
+    ride.status,
+  );
+export function validFare(fare: RideFare) {
+  return (
+    fare &&
+    fare.currency === "XAF" &&
+    Number.isSafeInteger(fare.amount) &&
+    fare.amount >= 0 &&
+    [
+      fare.distanceMeters,
+      fare.durationSeconds,
+      fare.ratePerKm,
+      fare.discount,
+    ].every((n) => Number.isFinite(n) && n >= 0)
+  );
+}
 export function decodeRide(value: unknown): LiveRide | null {
   const data = value as { ride: LiveRide | null };
   if (data?.ride === null) return null;
@@ -51,10 +92,12 @@ export function decodeRide(value: unknown): LiveRide | null {
     ![
       "requested",
       "matched",
+      "en_route",
       "arriving",
       "in_progress",
       "completed",
       "cancelled",
+      "no_show",
       "expired",
     ].includes(ride.status) ||
     !["go", "comfort", "xl"].includes(ride.category) ||
@@ -64,7 +107,11 @@ export function decodeRide(value: unknown): LiveRide | null {
     !validPoint(ride.destination) ||
     !Number.isFinite(ride.createdAt) ||
     !Number.isFinite(ride.updatedAt) ||
-    !Number.isFinite(ride.expiresAt)
+    !Number.isFinite(ride.expiresAt) ||
+    (ride.fare !== undefined && !validFare(ride.fare)) ||
+    (ride.payment !== undefined &&
+      (ride.payment.method !== "cash" ||
+        !["due", "received", "void"].includes(ride.payment.status)))
   )
     throw new ApiError(0, "The ride could not be loaded. Please retry.");
   if (ride.driver) {
@@ -96,6 +143,40 @@ export const ridePlace = (p: Place) => ({
   longitude: p.longitude,
 });
 export const ridesApi = {
+  quote: async (
+    token: string,
+    input: { pickup: Place; destination: Place; category: ServiceId },
+    signal?: AbortSignal,
+  ): Promise<RideQuote> => {
+    const quote = (await passengerApi.ride(
+      "/v1/passenger/rides/quote",
+      token,
+      {
+        ...input,
+        pickup: ridePlace(input.pickup),
+        destination: ridePlace(input.destination),
+      },
+      signal,
+    )) as RideQuote;
+    if (
+      !quote ||
+      typeof quote.quoteToken !== "string" ||
+      !Number.isFinite(quote.expiresAt) ||
+      !validFare(quote.fare) ||
+      !Array.isArray(quote.paymentMethods) ||
+      !quote.paymentMethods.includes("cash")
+    )
+      throw new ApiError(0, "Your fare could not be loaded. Please retry.");
+    return quote;
+  },
+  rate: async (token: string, ride: LiveRide, rating: number) =>
+    decodeRide(
+      await passengerApi.ride(
+        `/v1/passenger/rides/${encodeURIComponent(ride.id)}/rating`,
+        token,
+        { rating },
+      ),
+    ),
   history: async (token: string, signal?: AbortSignal) => {
     const data = (await passengerApi.ride(
       "/v1/passenger/rides",
@@ -122,6 +203,8 @@ export const ridesApi = {
     token: string,
     input: {
       requestId: string;
+      quoteToken: string;
+      paymentMethod: "cash";
       category: ServiceId;
       pickup: Place;
       destination: Place;
@@ -140,12 +223,17 @@ export const ridesApi = {
         signal,
       ),
     ),
-  cancel: async (token: string, ride: LiveRide, signal?: AbortSignal) =>
+  cancel: async (
+    token: string,
+    ride: LiveRide,
+    reason: string,
+    signal?: AbortSignal,
+  ) =>
     decodeRide(
       await passengerApi.ride(
         `/v1/passenger/rides/${encodeURIComponent(ride.id)}/cancel`,
         token,
-        { expectedVersion: ride.version },
+        { expectedVersion: ride.version, reason },
         signal,
       ),
     ),

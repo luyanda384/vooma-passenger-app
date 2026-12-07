@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -21,6 +21,7 @@ import { useLivePickup } from "../location/useLivePickup";
 import { ScreenHeader } from "../ui/ScreenHeader";
 import { useRide } from "../location/useRide";
 import { rideActive } from "../api/rides";
+import { BookingReview } from "./BookingReview";
 import { LiveRideCard } from "./LiveRideCard";
 
 export function HomeScreen({
@@ -37,6 +38,14 @@ export function HomeScreen({
   const pickup = manualPickup ?? location.pickup;
   const trip = useRide();
   const active = rideActive(trip.ride);
+  const [review, setReview] = useState<{
+    pickup: Place;
+    destination: Place;
+    category: ServiceId;
+  } | null>(null);
+  useEffect(() => {
+    if (active) setReview(null);
+  }, [active]);
   const [destination, setDestination] = useState<Place | null>(null);
   const showNearby = pickup !== null && destination !== null && !active;
   const nearby = useNearbyCars(active ? null : pickup);
@@ -274,7 +283,9 @@ export function HomeScreen({
         {trip.ride && (
           <View style={{ paddingBottom: active ? navigationInset + 24 : 0 }}>
             <LiveRideCard
+              key={trip.ride.id}
               ride={trip.ride}
+              onRate={(rating) => trip.rate(trip.ride!, rating)}
               busy={trip.busy}
               onCancel={trip.cancel}
             />
@@ -299,7 +310,7 @@ export function HomeScreen({
             />
             <View style={{ paddingTop: 12, gap: 8 }}>
               <Button
-                label={`Request ${selectedCategory === "go" ? "Vooma Go" : selectedCategory === "xl" ? "Vooma XL" : "Vooma Comfort"}`}
+                label={`Review ${selectedCategory === "go" ? "Vooma Go" : selectedCategory === "xl" ? "Vooma XL" : "Vooma Comfort"}`}
                 busy={trip.busy}
                 disabled={
                   !trip.ready ||
@@ -310,11 +321,11 @@ export function HomeScreen({
                 onPress={() => {
                   const confirmedPickup = manualPickup ?? location.getPickup();
                   if (confirmedPickup?.address.trim() && destination)
-                    trip.request(
-                      confirmedPickup,
+                    setReview({
+                      pickup: confirmedPickup,
                       destination,
-                      selectedCategory,
-                    );
+                      category: selectedCategory,
+                    });
                 }}
               />
               {!trip.ready && (
@@ -326,8 +337,8 @@ export function HomeScreen({
                 </Text>
               )}
               <Text style={ui.small}>
-                Your request is confirmed when a driver accepts. Payments are
-                not collected in this app yet.
+                Review your fare and choose how to pay before requesting a
+                driver.
               </Text>
             </View>
           </View>
@@ -335,6 +346,25 @@ export function HomeScreen({
         {error !== "" && <Notice error>{error}</Notice>}
       </ScrollView>
 
+      {review && !active && (
+        <BookingReview
+          input={review}
+          busy={trip.busy}
+          error={trip.error}
+          onClose={() => {
+            if (!trip.busy) setReview(null);
+          }}
+          onConfirm={(quoteToken, method) =>
+            trip.request(
+              review.pickup,
+              review.destination,
+              review.category,
+              quoteToken,
+              method,
+            )
+          }
+        />
+      )}
       {picker && (
         <PlacePicker
           kind={picker}

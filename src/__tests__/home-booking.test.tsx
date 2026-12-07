@@ -7,6 +7,7 @@ import {
 import { HomeScreen } from "../features/HomeScreen";
 import { placeSearch } from "../places/service";
 import type { NearbyCar } from "../api/discovery";
+import { ridesApi } from "../api/rides";
 import type { LiveRide } from "../api/rides";
 import {
   initialState,
@@ -15,6 +16,13 @@ import {
   type Place,
 } from "../domain/passenger";
 
+jest.mock("../state/AuthProvider", () => ({
+  useAuth: () => ({ session: { accessToken: "test-passenger" } }),
+}));
+jest.mock("../api/rides", () => ({
+  ...jest.requireActual("../api/rides"),
+  ridesApi: { quote: jest.fn() },
+}));
 let mockPassengerState: PassengerState = {
   ...initialState,
   saved: [],
@@ -121,6 +129,21 @@ jest.mock("expo-crypto", () => ({ randomUUID: () => "test-search-session" }));
 
 const now = Date.parse("2026-11-20T10:00:00Z");
 beforeEach(() => {
+  jest
+    .mocked(ridesApi.quote)
+    .mockResolvedValue({
+      quoteToken: "confirmed-quote",
+      expiresAt: now + 300000,
+      fare: {
+        currency: "XAF",
+        amount: 1000,
+        distanceMeters: 4000,
+        durationSeconds: 600,
+        ratePerKm: 250,
+        discount: 0,
+      },
+      paymentMethods: ["cash"],
+    });
   mockRide = null;
   mockLivePickup = currentPickup;
   jest.mocked(placeSearch.suggest).mockImplementation(async (query) =>
@@ -190,10 +213,23 @@ test("a passenger can request the selected real category without creating a loca
   expect(screen.queryByText(/Demo only/)).toBeNull();
   expect(mockPassengerState.rides).toHaveLength(0);
   expect(mockUpdate).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByRole("button", { name: "Review Vooma Comfort" }));
+  expect(mockRequest).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.getByText(/1[,\s]000 FCFA/)).toBeTruthy());
+  expect(
+    screen.getByRole("button", { name: "Confirm and request driver" }),
+  ).toBeDisabled();
+  fireEvent.press(screen.getByRole("radio", { name: "Pay cash to driver" }));
   fireEvent.press(
-    screen.getByRole("button", { name: "Request Vooma Comfort" }),
+    screen.getByRole("button", { name: "Confirm and request driver" }),
   );
-  expect(mockRequest).toHaveBeenCalledWith(currentPickup, places[1], "comfort");
+  expect(mockRequest).toHaveBeenCalledWith(
+    currentPickup,
+    places[1],
+    "comfort",
+    "confirmed-quote",
+    "cash",
+  );
 });
 
 test("an accepted ride restores driver details and exposes cancellation", () => {
@@ -219,10 +255,16 @@ test("an accepted ride restores driver details and exposes cancellation", () => 
     },
   };
   render(<HomeScreen />);
-  expect(screen.getByText("Your driver is on the way")).toBeTruthy();
+  expect(screen.getByText("Your driver accepted")).toBeTruthy();
   expect(screen.getByText(/TEST 123 GP/)).toBeTruthy();
   fireEvent.press(screen.getByRole("button", { name: "Cancel ride" }));
-  expect(mockCancel).toHaveBeenCalled();
+  expect(mockCancel).not.toHaveBeenCalled();
+  fireEvent.changeText(
+    screen.getByLabelText("Cancellation reason"),
+    "Changed plans",
+  );
+  fireEvent.press(screen.getByRole("button", { name: "Confirm cancellation" }));
+  expect(mockCancel).toHaveBeenCalledWith("Changed plans");
   expect(mapProps().cars?.[0].id).toBe("assigned-driver");
 });
 
@@ -231,7 +273,7 @@ test("booking waits for the street address while keeping the GPS pickup on the m
   render(<HomeScreen />);
   await chooseDestination();
   expect(mapProps().pickup).toEqual(mockLivePickup);
-  const button = screen.getByRole("button", { name: "Request Vooma Comfort" });
+  const button = screen.getByRole("button", { name: "Review Vooma Comfort" });
   expect(button).toBeDisabled();
   fireEvent.press(button);
   expect(mockRequest).not.toHaveBeenCalled();

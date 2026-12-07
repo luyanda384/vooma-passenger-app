@@ -88,8 +88,11 @@ export function useRide() {
     // Each session has its own authority and request generation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, attempt]);
-  async function run(action: () => Promise<LiveRide | null>) {
-    if (!token || locked.current) return;
+  async function run(
+    action: () => Promise<LiveRide | null>,
+    preserveLatest = false,
+  ) {
+    if (!token || locked.current) return false;
     locked.current = true;
     revision.current++;
     setBusy(true);
@@ -97,9 +100,11 @@ export function useRide() {
     try {
       const ride = await action();
       if (live.current === token) {
-        accept(ride);
+        if (!preserveLatest || state.ride?.id === ride?.id) accept(ride);
         command.current = null;
+        return true;
       }
+      return false;
     } catch (error) {
       if (live.current === token) {
         setActionError({
@@ -111,6 +116,7 @@ export function useRide() {
         });
         setAttempt((n) => n + 1);
       }
+      return false;
     } finally {
       locked.current = false;
       if (live.current === token) setBusy(false);
@@ -147,19 +153,40 @@ export function useRide() {
       setActionError({ token, message: "" });
       setAttempt((n) => n + 1);
     },
-    request: (pickup: Place, destination: Place, category: ServiceId) => {
+    request: (
+      pickup: Place,
+      destination: Place,
+      category: ServiceId,
+      quoteToken: string,
+      paymentMethod: "cash",
+    ) => {
       if (!token) return;
-      const key = JSON.stringify({ pickup, destination, category });
+      const key = JSON.stringify({
+        pickup,
+        destination,
+        category,
+        quoteToken,
+        paymentMethod,
+      });
       if (command.current?.key !== key)
         command.current = { key, id: randomUUID() };
       const requestId = command.current.id;
       void run(() =>
-        ridesApi.request(token, { requestId, pickup, destination, category }),
+        ridesApi.request(token, {
+          requestId,
+          pickup,
+          destination,
+          category,
+          quoteToken,
+          paymentMethod,
+        }),
       );
     },
-    cancel: () => {
+    rate: (ride: LiveRide, rating: number) =>
+      run(() => ridesApi.rate(token!, ride, rating), true),
+    cancel: (reason: string) => {
       if (token && state.ride)
-        void run(() => ridesApi.cancel(token, state.ride!));
+        void run(() => ridesApi.cancel(token, state.ride!, reason));
     },
   };
 }
