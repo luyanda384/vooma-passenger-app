@@ -1,3 +1,7 @@
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+import { developmentApiUrl } from "./developmentUrl";
+
 export type Passenger = {
   id: string;
   name: string;
@@ -40,7 +44,13 @@ function configuredUrl() {
   const value = process.env.EXPO_PUBLIC_API_BASE_URL;
   if (!value)
     throw new ApiError(0, "Sign-in is not configured. Please try again later.");
-  const url = new URL(value);
+  const url = new URL(
+    developmentApiUrl(value, {
+      development: __DEV__ && process.env.EXPO_PUBLIC_APP_ENV === "development",
+      native: Platform.OS !== "web",
+      hostUri: Constants.expoConfig?.hostUri,
+    }),
+  );
   const local =
     /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(
       url.hostname,
@@ -87,6 +97,17 @@ export function createPassengerApi(baseUrl: () => string = configuredUrl) {
         credentials: "omit",
       });
       if (!response.ok) {
+        if (path.includes("/payment/"))
+          throw new ApiError(
+            response.status,
+            response.status === 401
+              ? "Your session expired. Sign in again."
+              : response.status === 429
+                ? "Please wait before checking your payment again."
+                : response.status === 409
+                  ? "This trip is not ready for payment or the payment details do not match. Refresh your ride."
+                  : "The payment service is unavailable. Please try again later.",
+          );
         if (path.includes("/rides")) {
           let code: string | undefined;
           try {
@@ -123,7 +144,13 @@ export function createPassengerApi(baseUrl: () => string = configuredUrl) {
           );
         const message =
           response.status === 401
-            ? "Your details or verification code could not be verified. Please try again."
+            ? path === "/v1/passenger/auth/login"
+              ? "We couldn't sign you in. Check your email and password. If you just signed up, verify your email first."
+              : path.startsWith("/v1/passenger/auth/signup/")
+                ? "Your verification request is invalid or expired. Use the latest code, or start signup again."
+                : path === "/v1/passenger/auth/social"
+                  ? "Google sign-in expired or could not be verified. Please try again."
+                  : "Your session expired. Sign in again."
             : response.status === 429
               ? "Too many attempts. Please wait before trying again."
               : response.status === 409

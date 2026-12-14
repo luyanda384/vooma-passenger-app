@@ -3,13 +3,13 @@ import { Platform } from "react-native";
 import { validPlace, type Place, type SavedPlace } from "../domain/passenger";
 import { ApiError, passengerApi } from "../api/passenger";
 import { sessionStorage } from "../api/sessionStorage";
-import { appleAddressSearch } from "./appleAddressSearch";
+import { deviceAddressSearch } from "./deviceAddressSearch";
 
 export type Suggestion = {
   id: string;
   title: string;
   subtitle: string;
-  provider: "apple" | "google";
+  provider: "apple" | "google" | "device";
 };
 export type SearchBias = { latitude: number; longitude: number };
 type PlacesModule = {
@@ -35,11 +35,7 @@ function native(): PlacesModule {
 }
 
 function usesApi() {
-  return (
-    Platform.OS === "web" ||
-    (Platform.OS === "android" &&
-      !requireOptionalNativeModule<PlacesModule>("VoomaPlaces"))
-  );
+  return Platform.OS === "web";
 }
 async function api<T>(path: string, input: object): Promise<T> {
   const token = await sessionStorage.read();
@@ -79,7 +75,7 @@ async function timed<T>(request: Promise<T>): Promise<T> {
 export const placeSearch = {
   requiresSubmit() {
     return (
-      Platform.OS === "ios" &&
+      (Platform.OS === "ios" || Platform.OS === "android") &&
       !requireOptionalNativeModule<PlacesModule>("VoomaPlaces")
     );
   },
@@ -90,7 +86,7 @@ export const placeSearch = {
   ): Promise<Suggestion[]> {
     const matches = await timed(
       placeSearch.requiresSubmit()
-        ? appleAddressSearch.suggest(query, session)
+        ? deviceAddressSearch.suggest(query, session)
         : usesApi()
           ? api<Suggestion[]>("/v1/passenger/places/search", {
               query: query.trim(),
@@ -115,20 +111,27 @@ export const placeSearch = {
       (match) =>
         match.id &&
         match.title &&
-        (match.provider === "apple" || match.provider === "google"),
+        (match.provider === "apple" ||
+          match.provider === "google" ||
+          match.provider === "device"),
     );
   },
   async resolve(id: string, session: string): Promise<Place> {
     const place = await timed(
       placeSearch.requiresSubmit()
-        ? appleAddressSearch.resolve(id, session)
+        ? deviceAddressSearch.resolve(id, session)
         : usesApi()
           ? api<Place>("/v1/passenger/places/resolve", { id, session })
           : native().resolve(id, session),
     );
     if (
       !validPlace(place) ||
-      place.provider !== (Platform.OS === "ios" ? "apple" : "google") ||
+      place.provider !==
+        (Platform.OS === "ios"
+          ? "apple"
+          : placeSearch.requiresSubmit()
+            ? "device"
+            : "google") ||
       !place.id.trim() ||
       !place.name.trim() ||
       (place.provider === "google" && !place.providerId)
@@ -140,6 +143,11 @@ export const placeSearch = {
     return place;
   },
   async saved(bookmark: SavedPlace, session: string): Promise<Place> {
+    if (bookmark.provider === "device") {
+      if (Platform.OS !== "android")
+        throw new Error("Search for this saved address again on this device.");
+      return bookmark.place;
+    }
     if (bookmark.provider === "apple") {
       if (Platform.OS !== "ios")
         throw new Error(
@@ -151,10 +159,28 @@ export const placeSearch = {
       throw new Error(
         "Search for this place again using Apple Maps on this device.",
       );
+    // Google bookmarks contain a Places ID, not a device-geocoder session ID.
+    if (placeSearch.requiresSubmit())
+      return timed(
+        api<Place>("/v1/passenger/places/resolve", {
+          id: bookmark.providerId,
+          session,
+        }),
+      ).then((place) => {
+        if (
+          !validPlace(place) ||
+          place.provider !== "google" ||
+          !place.providerId
+        )
+          throw new Error(
+            "This place has no valid location. Choose another result.",
+          );
+        return place;
+      });
     return placeSearch.resolve(bookmark.providerId, session);
   },
   end(session: string) {
-    appleAddressSearch.end(session);
+    deviceAddressSearch.end(session);
     void requireOptionalNativeModule<PlacesModule>("VoomaPlaces")
       ?.endSession(session)
       .catch(() => {});

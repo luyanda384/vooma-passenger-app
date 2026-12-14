@@ -17,13 +17,13 @@ export function BookingReview({
   busy: boolean;
   error: string;
   onClose: () => void;
-  onConfirm: (quoteToken: string, method: "cash") => void;
+  onConfirm: (quoteToken: string, method: "cash" | "flutterwave") => void;
 }) {
   const { session } = useAuth();
   const [quote, setQuote] = useState<RideQuote | null>(null);
   const [failure, setFailure] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [method, setMethod] = useState<"cash" | null>(null);
+  const [method, setMethod] = useState<"cash" | "flutterwave" | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -94,9 +94,24 @@ export function BookingReview({
                 trip
               </Text>
             </Pressable>
-            <Text style={ui.small}>
-              Card and mobile money are not available yet.
-            </Text>
+            {quote.paymentMethods.includes("flutterwave") && (
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityLabel="Pay by card or mobile money"
+                accessibilityState={{
+                  checked: method === "flutterwave",
+                  disabled: busy,
+                }}
+                disabled={busy}
+                onPress={() => setMethod("flutterwave")}
+                style={[ui.card, { padding: 14 }]}
+              >
+                <Text style={ui.body}>
+                  {method === "flutterwave" ? "●" : "○"} Card or mobile money —
+                  pay securely with Flutterwave after the trip
+                </Text>
+              </Pressable>
+            )}
           </>
         )}
         {!!(failure || error) && <Notice error>{failure || error}</Notice>}

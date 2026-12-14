@@ -1,6 +1,11 @@
 import { Platform } from "react-native";
 import { placeSearch } from "../places/service";
-import type { Place } from "../domain/passenger";
+import {
+  bookmarkPlace,
+  initialState,
+  parseState,
+  type Place,
+} from "../domain/passenger";
 import { ApiError, createPassengerApi, passengerApi } from "../api/passenger";
 import * as Location from "expo-location";
 
@@ -16,6 +21,8 @@ jest.mock("expo", () => ({ requireOptionalNativeModule: () => mockModule }));
 jest.mock("expo-location", () => ({
   geocodeAsync: jest.fn(),
   reverseGeocodeAsync: jest.fn(),
+  getForegroundPermissionsAsync: jest.fn(),
+  requestForegroundPermissionsAsync: jest.fn(),
 }));
 const place: Place = {
   id: "google:one",
@@ -28,6 +35,13 @@ const place: Place = {
 };
 beforeEach(() => {
   jest.replaceProperty(Platform, "OS", "android");
+  jest.mocked(Location.geocodeAsync).mockReset().mockResolvedValue([]);
+  jest.mocked(Location.reverseGeocodeAsync).mockReset().mockResolvedValue([]);
+  jest
+    .mocked(Location.getForegroundPermissionsAsync)
+    .mockReset()
+    .mockResolvedValue({ granted: true } as any);
+  jest.mocked(Location.requestForegroundPermissionsAsync).mockReset();
   mockModule = {
     search: jest.fn().mockResolvedValue([]),
     resolve: jest.fn().mockResolvedValue(place),
@@ -46,6 +60,8 @@ test("native suggestions receive query and pickup bias, with no sample fallback"
   expect(mockModule.search).toHaveBeenCalledWith("Ex", -26, 28, "session");
   mockModule = null;
   expect(await placeSearch.suggest("Ex", "session")).toEqual([]);
+  expect(Location.geocodeAsync).toHaveBeenCalledWith("Ex");
+  expect(passengerApi.discovery).not.toHaveBeenCalled();
 });
 
 test("Google favourites fetch fresh details; invalid coordinates are rejected", async () => {
@@ -65,6 +81,28 @@ test("Google favourites fetch fresh details; invalid coordinates are rejected", 
   await expect(placeSearch.saved(bookmark, "session")).rejects.toThrow(
     "Apple Maps",
   );
+});
+
+test("existing Google favourites in Android Expo Go resolve through the API, not the device session", async () => {
+  mockModule = null;
+  jest.mocked(passengerApi.discovery).mockResolvedValueOnce(place);
+  expect(
+    await placeSearch.saved(
+      {
+        id: place.id,
+        label: "Work",
+        provider: "google",
+        providerId: "one",
+      },
+      "bookmark",
+    ),
+  ).toEqual(place);
+  expect(passengerApi.discovery).toHaveBeenLastCalledWith(
+    "/v1/passenger/places/resolve",
+    { id: "one", session: "bookmark" },
+    "passenger-token",
+  );
+  expect(Location.geocodeAsync).not.toHaveBeenCalled();
 });
 
 test("Apple favourites remain usable on iOS and closing the picker ends its session", async () => {
@@ -201,9 +239,7 @@ test("iOS without the custom module searches real Apple addresses and resolves t
     "Sandton City",
     "ios-go-session",
   );
-  expect(Location.geocodeAsync).toHaveBeenCalledWith(
-    "Sandton City, South Africa",
-  );
+  expect(Location.geocodeAsync).toHaveBeenCalledWith("Sandton City");
   expect(suggestions[0]).toMatchObject({
     title: "Sandton City",
     provider: "apple",
@@ -233,4 +269,104 @@ test("iOS address lookup returns no matches instead of inventing a place", async
     await placeSearch.suggest("Unknown address", "ios-empty-session"),
   ).toEqual([]);
   placeSearch.end("ios-empty-session");
+});
+
+test.each(["android", "ios"] as const)(
+  "%s Expo Go searches the entered country and keeps valid coordinates when address enrichment fails",
+  async (platform) => {
+    jest.replaceProperty(Platform, "OS", platform);
+    mockModule = null;
+    jest.mocked(Location.geocodeAsync).mockResolvedValue([
+      { latitude: 4.05, longitude: 9.7 },
+      { latitude: NaN, longitude: 9.7 },
+    ]);
+    jest
+      .mocked(Location.reverseGeocodeAsync)
+      .mockRejectedValue(new Error("Geocoder busy"));
+    expect(placeSearch.requiresSubmit()).toBe(true);
+    const matches = await placeSearch.suggest(
+      "Rue Joss, Douala, Cameroon",
+      "cameroon",
+    );
+    expect(matches).toHaveLength(1);
+    expect(Location.geocodeAsync).toHaveBeenCalledWith(
+      "Rue Joss, Douala, Cameroon",
+    );
+    const selected = await placeSearch.resolve(matches[0].id, "cameroon");
+    expect(selected).toMatchObject({
+      latitude: 4.05,
+      longitude: 9.7,
+      address: "Rue Joss, Douala, Cameroon",
+      provider: platform === "ios" ? "apple" : "device",
+    });
+    const bookmark = bookmarkPlace(selected, "Home");
+    const restored = parseState(
+      JSON.stringify({ ...initialState, saved: [bookmark] }),
+    );
+    expect(await placeSearch.saved(restored.saved[0], "reopened")).toEqual(
+      selected,
+    );
+    expect(passengerApi.discovery).not.toHaveBeenCalled();
+    placeSearch.end("cameroon");
+  },
+);
+
+test("Android Expo Go asks for foreground permission before looking up an address", async () => {
+  mockModule = null;
+  jest
+    .mocked(Location.getForegroundPermissionsAsync)
+    .mockResolvedValue({ granted: false, canAskAgain: true } as any);
+  jest
+    .mocked(Location.requestForegroundPermissionsAsync)
+    .mockResolvedValue({ granted: true } as any);
+  expect(await placeSearch.suggest("Douala, Cameroon", "permission")).toEqual(
+    [],
+  );
+  expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(Location.geocodeAsync).toHaveBeenCalledWith("Douala, Cameroon");
+  placeSearch.end("permission");
+});
+
+test("Android denied permission shows recovery instructions without calling search", async () => {
+  mockModule = null;
+  jest
+    .mocked(Location.getForegroundPermissionsAsync)
+    .mockResolvedValue({ granted: false, canAskAgain: false } as any);
+  await expect(placeSearch.suggest("Douala", "denied")).rejects.toThrow(
+    "Allow location access in settings",
+  );
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(Location.geocodeAsync).not.toHaveBeenCalled();
+  placeSearch.end("denied");
+});
+
+test("device geocoder failures are retryable and never produce fabricated coordinates", async () => {
+  mockModule = null;
+  jest
+    .mocked(Location.geocodeAsync)
+    .mockRejectedValueOnce(new Error("offline"));
+  await expect(placeSearch.suggest("Douala", "retry")).rejects.toThrow(
+    "Check your connection",
+  );
+  expect(await placeSearch.suggest("Douala", "retry")).toEqual([]);
+  placeSearch.end("retry");
+});
+
+test("closing a device search while geocoding discards its results", async () => {
+  mockModule = null;
+  let complete!: (value: Location.LocationGeocodedLocation[]) => void;
+  jest.mocked(Location.geocodeAsync).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  );
+  const pending = placeSearch.suggest("Douala", "closed");
+  // Let the serialized lookup and permission check start.
+  for (let i = 0; i < 10 && !complete; i++) await Promise.resolve();
+  expect(complete).toBeDefined();
+  placeSearch.end("closed");
+  complete([{ latitude: 4.05, longitude: 9.7 }]);
+  expect(await pending).toEqual([]);
+  expect(Location.reverseGeocodeAsync).not.toHaveBeenCalled();
 });

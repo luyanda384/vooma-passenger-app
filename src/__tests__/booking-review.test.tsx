@@ -23,21 +23,19 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 test("quote expiry disables confirmation and refreshing requires the new fare to be confirmed", async () => {
-  jest
-    .mocked(ridesApi.quote)
-    .mockImplementation(async () => ({
-      quoteToken: "quote",
-      expiresAt: Date.now() + 5000,
-      fare: {
-        currency: "XAF",
-        amount: 540,
-        distanceMeters: 3000,
-        durationSeconds: 480,
-        ratePerKm: 180,
-        discount: 0,
-      },
-      paymentMethods: ["cash"],
-    }));
+  jest.mocked(ridesApi.quote).mockImplementation(async () => ({
+    quoteToken: "quote",
+    expiresAt: Date.now() + 5000,
+    fare: {
+      currency: "XAF",
+      amount: 540,
+      distanceMeters: 3000,
+      durationSeconds: 480,
+      ratePerKm: 180,
+      discount: 0,
+    },
+    paymentMethods: ["cash"],
+  }));
   const confirm = jest.fn();
   render(
     <BookingReview
@@ -49,6 +47,9 @@ test("quote expiry disables confirmation and refreshing requires the new fare to
     />,
   );
   await act(async () => {});
+  expect(
+    screen.queryByRole("radio", { name: "Pay by card or mobile money" }),
+  ).toBeNull();
   fireEvent.press(screen.getByRole("radio", { name: "Pay cash to driver" }));
   expect(
     screen.getByRole("button", { name: "Confirm and request driver" }),
@@ -92,4 +93,41 @@ test("a route-provider failure prevents booking without inventing a fare", async
     screen.getByRole("button", { name: "Confirm and request driver" }),
   ).toBeDisabled();
   expect(screen.queryByText(/FCFA/)).toBeNull();
+});
+
+test("Flutterwave is offered only by a configured API and must be explicitly selected", async () => {
+  jest.mocked(ridesApi.quote).mockResolvedValue({
+    quoteToken: "quote",
+    expiresAt: Date.now() + 300000,
+    fare: {
+      currency: "XAF",
+      amount: 540,
+      distanceMeters: 3000,
+      durationSeconds: 480,
+      ratePerKm: 180,
+      discount: 0,
+    },
+    paymentMethods: ["cash", "flutterwave"],
+  });
+  const confirm = jest.fn();
+  render(
+    <BookingReview
+      input={input}
+      busy={false}
+      error=""
+      onClose={jest.fn()}
+      onConfirm={confirm}
+    />,
+  );
+  await act(async () => {});
+  expect(
+    screen.getByRole("button", { name: "Confirm and request driver" }),
+  ).toBeDisabled();
+  fireEvent.press(
+    screen.getByRole("radio", { name: "Pay by card or mobile money" }),
+  );
+  fireEvent.press(
+    screen.getByRole("button", { name: "Confirm and request driver" }),
+  );
+  expect(confirm).toHaveBeenCalledWith("quote", "flutterwave");
 });

@@ -4,13 +4,14 @@ export type Place = {
   address: string;
   latitude: number;
   longitude: number;
-  provider?: "apple" | "google";
+  provider?: "apple" | "google" | "device";
   providerId?: string;
 };
 // Google bookmarks persist only the exempt place ID and a passenger-written label.
 // Provider names, addresses and coordinates are resolved again when selected.
 export type SavedPlace =
   | { id: string; label: string; provider: "google"; providerId: string }
+  | { id: string; label: string; provider: "device"; place: Place }
   | { id: string; label: string; provider: "apple"; place: Place };
 
 export function bookmarkPlace(place: Place, label: string): SavedPlace {
@@ -28,6 +29,8 @@ export function bookmarkPlace(place: Place, label: string): SavedPlace {
   }
   if (place.provider === "apple")
     return { id: place.id, label: name, provider: "apple", place };
+  if (place.provider === "device")
+    return { id: place.id, label: name, provider: "device", place };
   throw new Error("Search for a place before saving it.");
 }
 export const places: Place[] = [
@@ -350,9 +353,9 @@ function validSavedPlace(value: unknown): value is SavedPlace {
       value.id === `google:${value.providerId}`
     );
   return (
-    value.provider === "apple" &&
+    (value.provider === "apple" || value.provider === "device") &&
     validPlace(value.place) &&
-    value.place.provider === "apple" &&
+    value.place.provider === value.provider &&
     value.id === value.place.id
   );
 }

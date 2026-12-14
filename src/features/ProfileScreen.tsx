@@ -143,8 +143,12 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
   return (
     <View style={styles.screen}>
       <View style={styles.heading}>
-        <Text accessibilityRole="header" style={styles.title}>Profile</Text>
-        <Text style={styles.subtitle}>Your account, preferences and support.</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          Profile
+        </Text>
+        <Text style={styles.subtitle}>
+          Your account, preferences and support.
+        </Text>
       </View>
 
       <View style={styles.profileCard}>
@@ -234,9 +238,7 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
       </Pressable>
 
       {signOutError !== "" && <Notice error>{signOutError}</Notice>}
-      <Text style={styles.tagline}>
-        Made for the way you move.
-      </Text>
+      <Text style={styles.tagline}>Made for the way you move.</Text>
 
       <Sheet
         visible={panel === "profile"}
@@ -289,13 +291,14 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
           <Icon name="cash-outline" size={30} />
           <View style={{ flex: 1 }}>
             <Text style={ui.h3}>Cash</Text>
-            <Text style={ui.body}>Payment options are not available yet</Text>
+            <Text style={ui.body}>Pay your driver after the trip.</Text>
           </View>
           <Icon name="checkmark-circle" color={c.success} />
         </View>
         <Notice>
-          No payment is collected. Card payments, wallet balances, refunds and
-          receipts require the payment service and are not available yet.
+          Select a payment method when reviewing your fare. Card and mobile
+          money appear when Flutterwave is available. Complete electronic
+          payment from your trip details after the ride.
         </Notice>
       </Sheet>
 
@@ -420,7 +423,13 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   heading: { paddingHorizontal: 4, paddingTop: 12, paddingBottom: 6, gap: 3 },
-  title: { color: c.ink, fontSize: 32, lineHeight: 40, fontWeight: "800", letterSpacing: -0.8 },
+  title: {
+    color: c.ink,
+    fontSize: 32,
+    lineHeight: 40,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+  },
   subtitle: { color: "#597394", fontSize: 14, lineHeight: 21 },
   profileCard: {
     flexDirection: "row",
@@ -546,7 +555,13 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: "#D5E2F5",
   },
-  logoutRow: { flexDirection: "row", alignItems: "center", gap: 15, minHeight: 46, paddingVertical: 9 },
+  logoutRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 15,
+    minHeight: 46,
+    paddingVertical: 9,
+  },
   pressed: { opacity: 0.72 },
   tagline: {
     color: "#597394",

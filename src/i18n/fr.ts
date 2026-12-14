@@ -1,5 +1,32 @@
 // English source strings keep the existing default copy stable.
 export const french = {
+  "Flutterwave payment confirmed": "Paiement Flutterwave confirmé",
+  "Pay with Flutterwave": "Payer avec Flutterwave",
+  "Check payment status": "Vérifier le paiement",
+  "Pay by card or mobile money": "Payer par carte ou mobile money",
+  "Pay securely with Flutterwave after the trip.": "Payez en toute sécurité avec Flutterwave après la course.",
+  "Pay securely by card or mobile money. Do not pay the driver in cash for this trip.": "Payez par carte ou mobile money. Ne payez pas cette course au chauffeur en espèces.",
+  "Payment is not confirmed yet. If you have paid, check the payment status again before retrying checkout.": "Le paiement n’est pas encore confirmé. Si vous avez payé, vérifiez à nouveau son statut avant de réessayer.",
+  "Could not verify your payment. Please try again.": "Impossible de vérifier votre paiement. Veuillez réessayer.",
+  "Could not open secure checkout. Please try again.": "Impossible d’ouvrir le paiement sécurisé. Veuillez réessayer.",
+  "Please wait before checking your payment again.": "Veuillez patienter avant de vérifier à nouveau le paiement.",
+  "This trip is not ready for payment or the payment details do not match. Refresh your ride.": "Cette course n’est pas prête pour le paiement ou les détails ne correspondent pas. Actualisez votre course.",
+  "The payment service is unavailable. Please try again later.": "Le service de paiement est indisponible. Veuillez réessayer plus tard.",
+  "Device address search": "Recherche d’adresses de l’appareil",
+  "Allow location access in settings to search for addresses on this device.":
+    "Autorisez la localisation dans les paramètres pour rechercher des adresses sur cet appareil.",
+  "Address lookup could not finish. Check your connection and search with a full street address and city.":
+    "La recherche n’a pas abouti. Vérifiez votre connexion et saisissez une adresse complète avec la ville.",
+  "Search for this saved address again on this device.":
+    "Recherchez à nouveau cette adresse enregistrée sur cet appareil.",
+  "We couldn't sign you in. Check your email and password. If you just signed up, verify your email first.":
+    "Connexion impossible. Vérifiez votre e-mail et votre mot de passe. Si vous venez de vous inscrire, vérifiez d’abord votre adresse e-mail.",
+  "Your verification request is invalid or expired. Use the latest code, or start signup again.":
+    "Votre demande de vérification est invalide ou a expiré. Utilisez le dernier code ou recommencez l’inscription.",
+  "Your session expired. Sign in again.":
+    "Votre session a expiré. Connectez-vous à nouveau.",
+  "Development signup: your code is in the local test inbox, not your personal email inbox.":
+    "Inscription de développement : votre code se trouve dans la boîte de réception de test locale, pas dans votre messagerie personnelle.",
   Language: "Langue",
   Close: "Fermer",
   "Could not load your language preference. Please choose again.":

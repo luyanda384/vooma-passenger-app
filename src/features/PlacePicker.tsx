@@ -1,6 +1,5 @@
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   Text,
   TextInput,
@@ -121,7 +120,7 @@ export function PlacePicker({
             color={c.link}
           />
           <Text accessibilityLiveRegion="polite" style={ui.body}>
-            {resolving ? "Loading address?" : "Searching places?"}
+            {resolving ? "Loading address…" : "Searching places…"}
           </Text>
         </View>
       )}
@@ -179,7 +178,11 @@ export function PlacePicker({
               paddingTop: 8,
             }}
           >
-            {Platform.OS === "ios" ? "Apple Maps" : "Google Maps"}
+            {search.suggestions[0]?.provider === "apple"
+              ? "Apple Maps"
+              : search.suggestions[0]?.provider === "device"
+                ? "Device address search"
+                : "Google Maps"}
           </Text>
         </View>
       )}

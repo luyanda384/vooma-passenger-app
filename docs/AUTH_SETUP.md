@@ -4,8 +4,11 @@
 
 1. Run the sibling API Docker stack. It applies PostgreSQL migrations and delivers
    signup emails to local Mailpit. These messages do not go to real inboxes.
-2. Copy `.env.example` to `.env`. Set `EXPO_PUBLIC_API_BASE_URL` to the API host
-   (for example `http://192.168.8.80:4000` on a phone), with
+2. Copy `.env.example` to `.env`. Use `EXPO_PUBLIC_API_BASE_URL=http://localhost:4000`
+   when the API and Expo run on the same computer. Native development uses Expo's
+   current LAN address automatically; web retains localhost. Keep the phone and
+   computer on the same Wi-Fi and use Expo's LAN connection. If the API runs on
+   another computer, set its LAN address explicitly. Use this with
    `EXPO_PUBLIC_APP_ENV=development`. The API's `npm run local:wifi` also updates
    the passenger app and allows its web origin on port 8087.
 3. Run `npm run web -- --port 8087` or `npx expo start --lan --clear`.

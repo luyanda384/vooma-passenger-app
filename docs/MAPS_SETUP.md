@@ -73,24 +73,32 @@ destination, Add new place) use it through `src/places/service.ts`:
   matches and retry are explicit; no sample catalogue is used.
 
 **Full native autocomplete requires a development or store build. Expo Go cannot
-load the local native module.** In iOS Expo Go, the picker instead uses Apple's
-address geocoder already included in Expo Location: enter a place or complete
+load the local native module.** In Android and iOS Expo Go, the picker instead uses
+the device address geocoder included in Expo Location: enter a place or complete
 street address with its suburb/city and tap **Search addresses** (or the keyboard
 Search key). Review the returned address and select it. This is address lookup,
 not autocomplete, so short partial business names may need a more precise query.
 Lookups are serialized and run only after Search to respect geocoder limits.
-Results and pending selections are discarded when the picker closes. Apple
-results remain on the Apple map; no Google key is needed on iOS.
+Results and pending selections are discarded when the picker closes. Queries are
+sent as entered, without appending South Africa or dropping other countries.
+If reverse geocoding fails, the real forward-geocoded coordinates remain selectable
+with the entered address as their label. Review the map pin before requesting a ride.
+Android requires foreground location permission for this lookup; iOS does not.
+Neither Expo Go search path needs the server Google Places key. Availability still
+depends on the device's geocoding service and network. Android device results are
+identified separately from Google Places IDs and saved locally with their coordinates.
 
 `expo-dev-client` is installed. Build Android with `npm run build:android`
 on a machine with Android Studio/SDK, or iOS with `npm run build:ios` on a Mac with
 Xcode. Then use `npm run start:dev` and open the installed Vooma app.
-Rebuild after native module or key changes. Web and Android without the custom
-module use the authenticated passenger Google Places API fallback.
+Rebuild after native module or key changes. Web uses the authenticated passenger
+Google Places API and requires `GOOGLE_PLACES_API_KEY` in the API environment,
+with Places API (New) enabled. A Routes-only key cannot authorize Places requests.
+Existing Google Place ID favourites also require Places access to load fresh details.
 
 Saved starts empty. Passengers choose a real search result and enter a label such
 as Home or Work. Google favourites persist only the place ID and passenger's label;
-fresh details are fetched when used. Apple favourites store the selected address
+fresh details are fetched when used. Apple and Android device favourites store the selected address
 and coordinates locally. Favourites are offered when pickup/destination search is
 empty. Schema v1 sample IDs migrate to an empty Saved list; other local data is
 preserved. Legacy simulated rides remain in storage but are excluded from ride
@@ -126,7 +134,9 @@ and distance/ETA without drawing Google geometry. Fare calculation remains separ
 
 - Android Expo Go and a signed Android build: tiles, markers, endpoint framing,
   recenter, directions, and missing/invalid key behavior.
-- iPhone Expo Go: Apple map without attempting to load the Google native SDK.
+- Android and iPhone Expo Go: enter a complete address and city, tap Search addresses,
+  select the result, and check its map pin. Test permission denial on Android,
+  an address outside South Africa, saving/reopening, and offline retry.
 - iOS development/store builds: Google map/route with the configured iOS key, Apple fallback without it.
 - In native builds: search partial street names, businesses and suburbs in all
   three pickers; select results and verify coordinates. Save, restart and select a

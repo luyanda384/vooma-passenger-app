@@ -158,7 +158,7 @@ export function useRide() {
       destination: Place,
       category: ServiceId,
       quoteToken: string,
-      paymentMethod: "cash",
+      paymentMethod: "cash" | "flutterwave",
     ) => {
       if (!token) return;
       const key = JSON.stringify({

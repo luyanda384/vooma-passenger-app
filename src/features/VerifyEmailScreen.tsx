@@ -137,6 +137,11 @@ export function VerifyEmailScreen({
                 {t("Enter the 6-digit code sent to your email.")}
               </Text>
               <Text style={s.email}>{email}</Text>
+              {challenge.delivery === "localTest" && (
+                <Notice>
+                  {t("Development signup: your code is in the local test inbox, not your personal email inbox.")}
+                </Notice>
+              )}
             </View>
 
             <View style={[s.codeEntry, compact && { marginTop: 26 }]}>

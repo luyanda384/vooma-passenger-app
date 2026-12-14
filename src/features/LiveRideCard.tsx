@@ -3,6 +3,7 @@ import { Text, TextInput, View } from "react-native";
 import { Button, Notice, ui } from "../ui/components";
 import { services } from "../domain/passenger";
 import type { LiveRide } from "../api/rides";
+import { RidePayment } from "./RidePayment";
 import { freshTracking, formatDistance, formatEta } from "../api/ride-tracking";
 export function LiveRideCard({
   ride,
@@ -163,17 +164,28 @@ export function LiveRideCard({
         <View style={{ gap: 6 }}>
           <Text style={ui.h3}>{ride.fare.amount.toLocaleString()} FCFA</Text>
           <Text style={ui.body}>
-            {(ride.fare.distanceMeters / 1000).toFixed(1)} km · Cash
+            {(ride.fare.distanceMeters / 1000).toFixed(1)} km ·{" "}
+            {ride.payment?.method === "flutterwave" ? "Flutterwave" : "Cash"}
           </Text>
           <Text style={ui.small}>
-            {ride.payment?.status === "received"
-              ? "Cash received by driver"
-              : ["cancelled", "expired", "no_show"].includes(ride.status)
-                ? "No payment due"
-                : ride.status === "completed"
-                  ? "Pay your driver. Waiting for cash receipt confirmation."
-                  : "Pay your driver after the trip."}
+            {ride.payment?.method === "flutterwave"
+              ? ride.status === "completed"
+                ? ""
+                : ride.payment.status === "void"
+                  ? "No payment due"
+                  : "Pay securely with Flutterwave after the trip."
+              : ride.payment?.status === "received"
+                ? "Cash received by driver"
+                : ["cancelled", "expired", "no_show"].includes(ride.status)
+                  ? "No payment due"
+                  : ride.status === "completed"
+                    ? "Pay your driver. Waiting for cash receipt confirmation."
+                    : "Pay your driver after the trip."}
           </Text>
+          {ride.payment?.method === "flutterwave" &&
+            ride.status === "completed" && (
+              <RidePayment key={ride.id} ride={ride} />
+            )}
         </View>
       )}
       {ride.cancellation && (

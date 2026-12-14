@@ -13,12 +13,12 @@ export type RideQuote = {
   quoteToken: string;
   expiresAt: number;
   fare: RideFare;
-  paymentMethods: "cash"[];
+  paymentMethods: ("cash" | "flutterwave")[];
 };
 export type LiveRide = {
   fare?: RideFare;
   payment?: {
-    method: "cash";
+    method: "cash" | "flutterwave";
     status: "due" | "received" | "void";
     receivedAt?: number;
   };
@@ -110,7 +110,7 @@ export function decodeRide(value: unknown): LiveRide | null {
     !Number.isFinite(ride.expiresAt) ||
     (ride.fare !== undefined && !validFare(ride.fare)) ||
     (ride.payment !== undefined &&
-      (ride.payment.method !== "cash" ||
+      (!["cash", "flutterwave"].includes(ride.payment.method) ||
         !["due", "received", "void"].includes(ride.payment.status)))
   )
     throw new ApiError(0, "The ride could not be loaded. Please retry.");
@@ -204,7 +204,7 @@ export const ridesApi = {
     input: {
       requestId: string;
       quoteToken: string;
-      paymentMethod: "cash";
+      paymentMethod: "cash" | "flutterwave";
       category: ServiceId;
       pickup: Place;
       destination: Place;
